@@ -1,0 +1,15 @@
+timestamp_utc,dataset,mode,cache_mode,phase,fit_index,seconds,partitions,rank,iterations,reg,seed,user_blocks,item_blocks,master,cores,ram_gb,host
+2026-12-08T21:13:55Z,1m,cluster,uncached,fit,1,14.1628,2,10,10,0.1,42,10,10,spark://node0:7077,8,31.2,node0
+2026-12-08T21:14:07Z,1m,cluster,uncached,fit,2,12.1364,2,10,10,0.1,42,10,10,spark://node0:7077,8,31.2,node0
+2026-12-08T21:14:19Z,1m,cluster,uncached,fit,3,11.7712,2,10,10,0.1,42,10,10,spark://node0:7077,8,31.2,node0
+2026-12-08T21:14:24Z,1m,cluster,cached,setup,,4.9738,2,10,10,0.1,42,10,10,spark://node0:7077,8,31.2,node0
+2026-12-08T21:14:33Z,1m,cluster,cached,fit,1,8.6645,2,10,10,0.1,42,10,10,spark://node0:7077,8,31.2,node0
+2026-12-08T21:14:42Z,1m,cluster,cached,fit,2,9.6537,2,10,10,0.1,42,10,10,spark://node0:7077,8,31.2,node0
+2026-12-08T21:14:53Z,1m,cluster,cached,fit,3,10.2441,2,10,10,0.1,42,10,10,spark://node0:7077,8,31.2,node0
+2026-12-08T21:55:16Z,1m,cluster,uncached,fit,1,11.2766,2,10,10,0.1,42,10,10,spark://node0:7077,8,31.2,node0
+2026-12-08T21:55:25Z,1m,cluster,uncached,fit,2,9.1705,2,10,10,0.1,42,10,10,spark://node0:7077,8,31.2,node0
+2026-12-08T21:55:33Z,1m,cluster,uncached,fit,3,8.2816,2,10,10,0.1,42,10,10,spark://node0:7077,8,31.2,node0
+2026-12-08T21:55:37Z,1m,cluster,cached,setup,,3.8124,2,10,10,0.1,42,10,10,spark://node0:7077,8,31.2,node0
+2026-12-08T21:55:43Z,1m,cluster,cached,fit,1,5.8167,2,10,10,0.1,42,10,10,spark://node0:7077,8,31.2,node0
+2026-12-08T21:55:48Z,1m,cluster,cached,fit,2,5.5729,2,10,10,0.1,42,10,10,spark://node0:7077,8,31.2,node0
+2026-12-08T21:55:54Z,1m,cluster,cached,fit,3,5.3918,2,10,10,0.1,42,10,10,spark://node0:7077,8,31.2,node0

@@ -5,7 +5,9 @@ x-node: &node
   entrypoint: ["/opt/spark/bin/spark-class"]
   environment:
     PYSPARK_PYTHON: python3
+    PYTHONPATH: /opt/spark/python:/opt/spark/python/lib/py4j-0.10.9.7-src.zip
   volumes:
+    - .:/workspace
     - ./src:/workspace/src:ro
     - ./data:/workspace/data:ro
   networks: [clusternet]
