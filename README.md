@@ -88,7 +88,7 @@ Both programs hold out the same pairs, using the same formula, `(user * 73856093
 
 ## Limitations and next steps
 
-This Compose cluster runs on one physical host and shares its CPU, RAM, and storage. The final crossover applies to the tested setup. For the main comparison, use the same Spark MLlib ALS job in local and cluster modes. Use the NumPy run as the course baseline and correctness reference. The distributed ALS job, correctness check, and scaling benchmarks belong to the next milestones.
+This Compose cluster runs on one physical host and shares its CPU, RAM, and storage. The final crossover applies to the tested setup. For the main comparison, use the same Spark MLlib ALS job in local and cluster modes. Use the NumPy run as the course baseline and correctness reference. The distributed ALS job, the correctness check and the scaling benchmarks are complete and reported under Results.
 
 ## Tech stack
 
@@ -104,27 +104,81 @@ SCx61 course staff and the Week 1 cluster lab, BFCAI Benha University. MovieLens
 
 Every timing below was produced on the team's machine, inside the Compose cluster
 from this repository, with rank 10, 10 iterations, regularization 0.1, seed 42,
-10 user blocks and 10 item blocks held fixed. Each figure is the median of three
-runs. The raw rows are in `benchmarks/results.csv` and `benchmarks/cache_results.csv`.
+10 user blocks and 10 item blocks held fixed for every run. Local mode runs one
+core. Cluster mode runs against `spark://node0:7077` with one core and 1g of
+memory per executor, and all containers run on one physical host.
 
-### MovieLens 100K in three modes
+Each median is pooled over every row in `benchmarks/results.csv` for that
+dataset, mode and worker count, not taken from a single session, and the Runs
+column says how many runs it rests on. The cache timings come from
+`benchmarks/cache_results.csv`.
 
-| Mode | Registered workers | Median fit (s) | Min (s) | Max (s) | Test RMSE | Scored rows |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Spark local mode, one core | none | 11.4640 | 10.7383 | 12.1326 | 0.9138 | 19,964 |
-| Cluster | 1 (node1) | 14.6504 | 14.0688 | 18.5340 | 0.9138 | 19,964 |
-| Cluster | 2 (node1 and node2) | 9.3586 | 9.3326 | 9.4868 | 0.9138 | 19,964 |
+### MovieLens 100K and 1M in three modes
 
-Worker scaling against the one-worker Spark median is 1.00x at one worker and
-1.57x at two, against an ideal 2.00x, so the second worker delivers 78% of the
-speedup it could. Local against cluster: one worker is 1.28x slower than local
-mode, and two workers are 1.22x faster, 18% less wall time. See
-[docs/speedup.png](speedup.png) for the worker scaling against the ideal line and
-[docs/scaling.png](scaling.png) for median fit time by dataset size, where only
-100K has cluster rows so far.
+| Dataset | Mode | Registered workers | Runs | Median fit (s) | Min (s) | Max (s) | Test RMSE | Scored rows |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100K | Spark local mode, one core | none | 6 | 11.1012 | 9.5972 | 13.9483 | 0.9138 | 19,964 |
+| 100K | Cluster | 1 (node1) | 6 | 14.0111 | 11.4481 | 18.5340 | 0.9138 | 19,964 |
+| 100K | Cluster | 2 (node1 and node2) | 9 | 12.1159 | 9.3326 | 13.8084 | 0.9138 | 19,964 |
+| 1M | Spark local mode, one core | none | 3 | 19.7914 | 15.0300 | 21.9645 | 0.8703 | 199,663 |
+| 1M | Cluster | 1 (node1) | 3 | 16.8889 | 16.8462 | 19.7280 | 0.8703 | 199,663 |
+| 1M | Cluster | 2 (node1 and node2) | 3 | 15.0550 | 14.9552 | 20.2018 | 0.8703 | 199,663 |
 
-The three modes return identical quality, as they must: the same split, the same
-settings, and RMSE 0.9138 with 19,964 scored rows in every case.
+The answer these rows give is a crossover: at 100K local mode is the faster way
+to run, and at 1M the cluster wins by 1.31x wall time, 15.0550 s against
+19.7914 s.
+
+Worker scaling against the one-worker median is 1.16x at two workers on 100K,
+14.0111 s down to 12.1159 s, and 1.12x on 1M, 16.8889 s down to 15.0550 s,
+against an ideal 2.00x.
+
+Local against cluster, 100K: local 11.1012 s, one cluster worker 14.0111 s, two
+cluster workers 12.1159 s, so local is ahead of both cluster configurations and
+one remote worker is 1.26x slower than local. Local against cluster, 1M: local
+19.7914 s, one cluster worker 16.8889 s, two cluster workers 15.0550 s, so even
+one remote worker is 1.17x faster than local, and the smallest tested dataset
+where the cluster median beats the local median is 1M.
+
+See [docs/speedup.png](speedup.png) for worker scaling against the ideal line,
+now with a series for 100K and a series for 1M, and
+[docs/scaling.png](scaling.png) for median fit time by dataset size, now with
+local, one-worker and two-worker cluster points at both 100K and 1M, so the
+crossover between the two datasets is visible on the chart.
+
+Quality is identical across modes within each dataset, as it must be, because
+every mode runs the same split with the same settings: test RMSE 0.913757 on
+100K with 19,964 scored rows and 0.87034 on 1M with 199,663 scored rows.
+
+### Why the cluster wins at 1M and not at 100K
+
+At one worker the cluster has no extra parallelism to offer, so the only things
+that change are where the work happens and what crosses the network. In local
+mode the driver and the only executor share one JVM and one filesystem, so
+factor blocks never leave memory. On the cluster the driver in node0 ships tasks
+to node1 and exchanges factor blocks with it over the Docker bridge, so every
+iteration pays serialization and network on top of the solve.
+
+At 100K the iteration is small, so there is not enough work in an iteration to
+absorb the cost of shipping tasks and factor blocks, and the overhead outweighs
+whatever the remote executor gives back. At 1M the same fit carries ten times
+the ratings, 800,505 training rows against 80,006, while the number of factor
+blocks exchanged per iteration is set by the rank and the block counts rather
+than by dataset size, so the per-iteration overhead stays roughly the same size
+while the per-iteration work grows. The overhead's share of each iteration
+falls, and one remote worker ends up 1.17x faster than local and two 1.31x
+faster. These rows cannot separate serialization from network from the separate
+JVM's own garbage collection and JIT behaviour, so that is the shape of the
+effect, not a measured split of it.
+
+The 100K ordering is not stable, though. The two-worker cluster group spans
+9.3326 s to 13.8084 s across nine runs and the local group spans 9.5972 s to
+13.9483 s across six, so the two ranges almost entirely overlap. A faster
+cluster session at 100K is inside that noise: the 100K cluster advantage is not
+reproducible run to run, and the earlier 1.57x worker-scaling figure came from
+three runs in one session and does not survive pooling. The 1M conclusion is the
+one that survives, and it is still thin: three runs per group, and the local
+group's fastest run of 15.0300 s sits inside the two-worker group's range up to
+20.2018 s. Treat 1.31x as the direction to trust rather than a precise figure.
 
 ### Correctness
 
@@ -180,40 +234,17 @@ carries first-touch reads that its own later fits do not. A warm page cache help
 uncached mode most, because it re-reads the ratings on every fit, so batch 2 is the
 harder test for caching, and caching still won by the larger margin.
 
-### What the numbers say
-
-A single remote worker is slower than local mode, 14.6504 s against 11.4640 s. In
-local mode the driver and the only executor share one JVM and one filesystem, so
-factor blocks never leave memory. On the cluster the driver in node0 ships tasks
-to node1 and exchanges factor blocks with it over the Docker bridge, so every
-iteration pays serialization and network on top of the solve. At 100K the work per
-iteration is small enough that this overhead outweighs the parallelism it buys.
-
-Two workers only just win, 9.3586 s against 11.4640 s. The 1.57x against an ideal
-2.00x is what a shared host predicts: both workers, the master and the driver run
-on the same physical machine and compete for the same cores. Local mode also ran
-on one core while the two-worker cluster has two cores on that same host, so part
-of the 1.22x is core count rather than distribution.
-
-Caching is a clear win at 1M on this cluster, and a front-loaded one. It repays its
-setup inside the first fit in both batches, and the warm batch, which is the more
-conservative test, shows the larger net saving of 8.1349 s. What limits it is the
-decay: the first fit gains about 5.5 s in both batches, the third only 1.53 s and
-2.89 s. That pattern fits the cached table competing for executor memory at 1g per
-worker while the uncached runs increasingly read from the operating system's page
-cache, but three fits do not prove it, and the two batches differ in absolute times
-because the machine itself was in a different state.
-
 ### Limits of these results
 
 - Everything ran on one physical host in Docker, so the cluster shares CPU, RAM
   and disk with the local run it is compared against. The comparison holds for this
   setup only.
-- Only 100K has local and cluster rows. The smallest tested dataset where the
-  cluster wins is therefore 100K on this machine, and nothing is claimed for 1M or
-  10M until those rows exist.
-- The one-worker cluster run has the widest spread of the three, 14.0688 to
-  18.5340 s, so its median is the least stable number in the first table.
+- The pooled groups are uneven and wide. The 100K two-worker group spans 9.3326 s
+  to 13.8084 s over nine runs and the 100K local group spans 9.5972 s to 13.9483 s
+  over six, so the 100K ordering sits inside the noise and nothing is claimed from
+  it. The 100K one-worker group is the widest of the three, 11.4481 s to
+  18.5340 s, so its median is the least stable number in the table. Each 1M group
+  rests on three runs. Only the 1M comparison is claimed, and only as a direction.
 - The cache experiment covers 1M with three fits, run twice. It does not show what
   happens over ten fits, at 10M, or with more executor memory, and the two batches
   are not averaged because they cannot be separated from machine drift.
